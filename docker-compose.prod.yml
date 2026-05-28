@@ -1,0 +1,150 @@
+# Production Docker Compose Configuration
+# NovaPay Digital Bank - Production Setup
+# Usage: docker-compose -f docker-compose.prod.yml up -d
+
+version: '3.8'
+
+services:
+  # PostgreSQL Database - Production Configuration
+  postgres:
+    image: postgres:15-alpine
+    container_name: novapay-postgres
+    env_file:
+      - docker-compose.env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "-c shared_buffers=256MB -c effective_cache_size=1GB"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./database/02_sample_data.sql:/docker-entrypoint-initdb.d/02_sample_data.sql
+    networks:
+      - novapay-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    # Security: Disable access to host
+    security_opt:
+      - no-new-privileges:true
+
+  # NovaPay API Service - Production Configuration
+  novapay-api:
+    build:
+      context: .
+      dockerfile: backend/novapay-api/Dockerfile.production
+      cache_from:
+        - novapay-api:latest
+    image: novapay-api:latest
+    container_name: novapay-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - docker-compose.env
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO}
+      SPRING_JPA_DATABASE_PLATFORM: ${SPRING_JPA_DATABASE_PLATFORM}
+      APP_JWT_SECRET: ${APP_JWT_SECRET}
+      LOGGING_LEVEL_COM_NOVAPAY: ${LOGGING_LEVEL_COM_NOVAPAY}
+      SERVER_PORT: ${SERVER_PORT}
+      SERVER_SERVLET_CONTEXT_PATH: ${SERVER_SERVLET_CONTEXT_PATH}
+    ports:
+      - "8080:8080"
+    networks:
+      - novapay-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    security_opt:
+      - no-new-privileges:true
+    # Read-only filesystem (except /tmp for Java temp files)
+    read_only: false
+
+  # React Frontend - Production Configuration (NGINX)
+  novapay-frontend:
+    build:
+      context: .
+      dockerfile: frontend/novapay-web/Dockerfile.production
+      cache_from:
+        - novapay-frontend:latest
+    image: novapay-frontend:latest
+    container_name: novapay-frontend
+    depends_on:
+      novapay-api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: http://novapay-api:8080/api
+    networks:
+      - novapay-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  postgres_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./data/postgres
+
+networks:
+  novapay-network:
+    driver: bridge

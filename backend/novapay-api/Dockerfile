@@ -11,13 +11,21 @@ COPY backend/novapay-api/pom.xml ./
 RUN chmod +x ./mvnw && \
     ./mvnw clean package -DskipTests -q
 
-# Runtime stage
+# Runtime stage - Security hardened
 FROM eclipse-temurin:21-jre-jammy
 
 WORKDIR /app
 
+# Create non-root user for security
+RUN useradd -m -u 1000 -s /sbin/nologin appuser && \
+    chown -R appuser:appuser /app
+
 # Copy the JAR from build stage
 COPY --from=0 /app/target/*.jar app.jar
+RUN chown appuser:appuser app.jar
+
+# Switch to non-root user
+USER appuser
 
 EXPOSE 8080
 

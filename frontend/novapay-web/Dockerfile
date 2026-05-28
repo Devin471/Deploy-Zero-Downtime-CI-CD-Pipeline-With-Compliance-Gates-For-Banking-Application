@@ -14,10 +14,23 @@ FROM node:18-alpine
 
 WORKDIR /app
 
+# Create non-root user for security
+RUN addgroup -g 1000 appuser && \
+    adduser -D -u 1000 -G appuser appuser
+
 RUN npm install -g serve
 
 COPY --from=build /app/build ./build
 
+# Set ownership and permissions
+RUN chown -R appuser:appuser /app
+
+# Switch to non-root user
+USER appuser
+
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1
 
 CMD ["serve", "-s", "build", "-l", "3000"]

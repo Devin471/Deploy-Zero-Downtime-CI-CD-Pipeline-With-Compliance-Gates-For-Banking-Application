@@ -1,17 +1,20 @@
 # Docker Compose file for NovaPay Digital Bank
-# Starts PostgreSQL database and NovaPay API service
+# Starts PostgreSQL database, NovaPay API service, and React frontend
+# Security-hardened with non-root users, env file support, and health checks
 
 version: '3.8'
 
 services:
-  # PostgreSQL Database
+  # PostgreSQL Database - Production Ready
   postgres:
     image: postgres:15-alpine
     container_name: novapay-postgres
+    env_file:
+      - docker-compose.env
     environment:
-      POSTGRES_DB: novapay_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-novapay_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
@@ -21,12 +24,17 @@ services:
     networks:
       - novapay-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 5s
 
-  # NovaPay API Service
+  # NovaPay API Service - Production Ready
   novapay-api:
     build:
       context: .
@@ -35,40 +43,57 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - docker-compose.env
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/novapay_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/novapay_db}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
-      APP_JWT_SECRET: NovaPay-Digital-Bank-Super-Secret-Key-Change-This-In-Production-Environment
+      APP_JWT_SECRET: ${APP_JWT_SECRET}
       LOGGING_LEVEL_COM_NOVAPAY: DEBUG
     ports:
       - "8080:8080"
     networks:
       - novapay-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/auth/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 5s
 
-  # React Frontend (optional)
-  # novapay-frontend:
-  #   build:
-  #     context: ./frontend/novapay-web
-  #     dockerfile: Dockerfile
-  #   container_name: novapay-frontend
-  #   depends_on:
-  #     - novapay-api
-  #   ports:
-  #     - "3000:3000"
-  #   environment:
-  #     REACT_APP_API_URL: http://localhost:8080/api
-  #   networks:
-  #     - novapay-network
+  # React Frontend - Production Ready
+  novapay-frontend:
+    build:
+      context: ./frontend/novapay-web
+      dockerfile: Dockerfile
+    container_name: novapay-frontend
+    depends_on:
+      novapay-api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: ${REACT_APP_API_URL:-http://novapay-api:8080/api}
+    networks:
+      - novapay-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart_policy:
+      condition: on-failure
+      max_attempts: 5
+      delay: 5s
 
 volumes:
   postgres_data:
