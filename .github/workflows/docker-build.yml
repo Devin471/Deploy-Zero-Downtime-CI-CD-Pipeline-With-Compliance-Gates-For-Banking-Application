@@ -1,21 +1,7 @@
-name: Build and Push Docker Images
+name: Build and Push Docker Images (DISABLED - Use deploy.yml instead)
 
 on:
-  push:
-    branches:
-      - main
-      - develop
-    paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'docker-compose.yml'
-      - 'docker-compose.prod.yml'
-      - '.github/workflows/docker-build.yml'
-  pull_request:
-    branches:
-      - main
-      - develop
-  workflow_dispatch:
+  workflow_dispatch:  # Only manual trigger to avoid duplicates
 
 env:
   REGISTRY: ghcr.io
