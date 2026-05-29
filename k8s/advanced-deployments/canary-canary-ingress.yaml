@@ -1,0 +1,71 @@
+# Canary Ingress - Routes 10% of Traffic to Canary Version (v2)
+# This ingress uses NGINX canary annotations to intercept a percentage of traffic
+# Use with canary-stable-ingress.yaml for traffic splitting
+# This ingress has HIGHER PRIORITY and will capture 10% of requests
+# Remaining 90% will go to canary-stable-ingress.yaml
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: myapp-canary
+  namespace: default
+  labels:
+    app: myapp
+    version: canary
+    deployment-type: canary
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    description: "Canary ingress - Routes 10% of traffic to v2 for testing"
+    
+    # NGINX Canary Configuration
+    # These annotations enable traffic splitting using NGINX
+    nginx.ingress.kubernetes.io/canary: "true"
+    
+    # Canary weight: percentage of traffic to route to this service
+    # 10 = 10% of traffic goes to canary, 90% to stable
+    # Adjust this value to increase/decrease canary traffic during rollout:
+    # - 5: Start with 5% for initial testing
+    # - 10: 10% for stability validation
+    # - 25: 25% for wider testing
+    # - 50: 50% for full A/B test before complete rollout
+    nginx.ingress.kubernetes.io/canary-weight: "10"
+    
+    # Optional: Route based on header (advanced)
+    # Users with 'X-Canary: true' header always get v2
+    # Uncomment to enable header-based routing
+    # nginx.ingress.kubernetes.io/canary-by-header: "X-Canary"
+    # nginx.ingress.kubernetes.io/canary-by-header-value: "true"
+    
+    # Optional: Route based on cookie (advanced)
+    # Users with specific cookie get v2 for A/B testing
+    # Uncomment to enable cookie-based routing
+    # nginx.ingress.kubernetes.io/canary-by-cookie: "canary-user"
+    # nginx.ingress.kubernetes.io/canary-by-cookie-value: "true"
+    
+    # Timeouts (same as stable for consistency)
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    # CORS
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+
+spec:
+  rules:
+    # Same host as stable ingress for traffic interception
+    - host: myapp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: myapp-canary-service
+                port:
+                  number: 80
+  
+  # Optional: TLS/HTTPS configuration (uncomment if cert exists)
+  # tls:
+  #   - hosts:
+  #       - myapp.example.com
+  #     secretName: myapp-tls-cert

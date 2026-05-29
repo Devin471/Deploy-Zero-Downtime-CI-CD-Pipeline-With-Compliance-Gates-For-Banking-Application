@@ -1,0 +1,37 @@
+# Blue-Green Service - Traffic Switch Control
+# This service initially routes to BLUE (v1)
+# To switch to GREEN (v2): update selector.version from 'blue' to 'green'
+# This enables instant traffic switching with zero-downtime
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: myapp-service
+  namespace: default
+  labels:
+    app: myapp
+    deployment-type: blue-green
+  annotations:
+    description: "Blue-Green service - Switches traffic between blue and green deployments"
+
+spec:
+  type: ClusterIP
+  
+  # TRAFFIC CONTROL: Change this to switch traffic between versions
+  # Currently: routes to BLUE (v1)
+  # To promote GREEN (v2): change 'version: blue' to 'version: green'
+  selector:
+    app: myapp
+    version: blue  # <- Switch to 'green' to promote new version
+  
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+      protocol: TCP
+  
+  # Session affinity: route repeated requests from same client to same pod
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 10800  # 3 hours

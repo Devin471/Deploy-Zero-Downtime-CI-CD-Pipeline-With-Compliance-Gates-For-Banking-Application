@@ -1,0 +1,47 @@
+# Canary Stable Ingress - Routes 90% of Traffic to Stable Version
+# This is the primary ingress that receives the majority of traffic
+# Use with canary-canary-ingress.yaml for traffic splitting
+# The canary ingress will intercept 10% and route to v2, rest goes here to v1
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: myapp-stable
+  namespace: default
+  labels:
+    app: myapp
+    version: stable
+    deployment-type: canary
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    description: "Stable ingress - Routes 90% of traffic to v1"
+    # Security headers
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+    # Increase timeouts for stability
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "30"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+    # Enable cors if needed
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+
+spec:
+  rules:
+    # Main application host
+    - host: myapp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: myapp-stable-service
+                port:
+                  number: 80
+  
+  # Optional: TLS/HTTPS configuration (uncomment if cert exists)
+  # tls:
+  #   - hosts:
+  #       - myapp.example.com
+  #     secretName: myapp-tls-cert

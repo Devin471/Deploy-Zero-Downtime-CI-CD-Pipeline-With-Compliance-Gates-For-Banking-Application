@@ -1,0 +1,153 @@
+# Green Deployment (v2) - Part of Blue-Green Deployment Strategy
+# This is the "new" version ready to test or promoted to production
+# Service traffic is controlled by switching the selector in blue-green-service.yaml
+# Deployment is identical to blue, but uses v2 image and different labels
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: myapp-green
+  namespace: default
+  labels:
+    app: myapp
+    version: green
+    deployment-type: blue-green
+  annotations:
+    description: "Green deployment (v2) - New version ready for promotion"
+    deployment-strategy: "blue-green"
+
+spec:
+  replicas: 3
+  
+  # Green selector: only pods with 'version: green' receive traffic
+  selector:
+    matchLabels:
+      app: myapp
+      version: green
+  
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0  # Zero-downtime deployment
+  
+  template:
+    metadata:
+      labels:
+        app: myapp
+        version: green
+        deployment-type: blue-green
+      annotations:
+        version: "v2"
+        description: "New green version"
+    
+    spec:
+      # Anti-affinity: spread pods across different nodes for high availability
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - myapp
+                topologyKey: kubernetes.io/hostname
+      
+      containers:
+        - name: myapp
+          image: myrepo/myapp:v2
+          imagePullPolicy: IfNotPresent
+          
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          
+          # Environment variables
+          env:
+            - name: ENVIRONMENT
+              value: "production"
+            - name: VERSION
+              value: "v2"
+            - name: DEPLOYMENT_TYPE
+              value: "green"
+          
+          # Resource requests and limits
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          
+          # Readiness probe: checks if pod is ready to receive traffic
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          
+          # Liveness probe: checks if pod is alive and restarts if unhealthy
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          
+          # Startup probe: gives pod time to start up
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 30
+          
+          # Security context
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            capabilities:
+              drop:
+                - ALL
+          
+          # Volume mounts for temporary files
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /app/cache
+      
+      # Pod-level security context
+      securityContext:
+        fsGroup: 1000
+      
+      # Volumes
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+      
+      # Graceful shutdown
+      terminationGracePeriodSeconds: 30
+      
+      # Image pull secrets (if using private registry)
+      imagePullSecrets:
+        - name: docker-registry-credentials
