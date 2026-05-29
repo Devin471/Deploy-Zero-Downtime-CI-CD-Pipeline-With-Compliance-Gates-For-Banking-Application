@@ -168,14 +168,14 @@ jobs:
       run: |
         BACKEND_IMAGE="${{ needs.build-backend.outputs.image }}"
         echo "Updating backend deployment to image: ${BACKEND_IMAGE}"
-        kubectl set image deployment/backend backend=${BACKEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }} --record
+        kubectl set image deployment/backend backend-api=${BACKEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }}
         kubectl patch deployment backend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"backend-api","imagePullPolicy":"Always"}]}}}}'
 
     - name: Update frontend deployment image
       run: |
         FRONTEND_IMAGE="${{ needs.build-frontend.outputs.image }}"
         echo "Updating frontend deployment to image: ${FRONTEND_IMAGE}"
-        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }} --record
+        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }}
         kubectl patch deployment frontend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","imagePullPolicy":"Always"}]}}}}'
 
     - name: Wait for backend rollout
