@@ -29,16 +29,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    restart_policy:
-      condition: on-failure
-      max_attempts: 5
-      delay: 5s
+    restart: on-failure
 
   # NovaPay API Service - Production Ready
   novapay-api:
     build:
       context: .
-      dockerfile: backend/novapay-api/Dockerfile
+      dockerfile: backend/Dockerfile
     container_name: novapay-api
     depends_on:
       postgres:
@@ -64,15 +61,12 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-    restart_policy:
-      condition: on-failure
-      max_attempts: 5
-      delay: 5s
+    restart: on-failure
 
   # React Frontend - Production Ready
   novapay-frontend:
     build:
-      context: ./frontend/novapay-web
+      context: ./frontend
       dockerfile: Dockerfile
     container_name: novapay-frontend
     depends_on:
@@ -90,10 +84,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
-    restart_policy:
-      condition: on-failure
-      max_attempts: 5
-      delay: 5s
+    restart: on-failure
 
 volumes:
   postgres_data:

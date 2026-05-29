@@ -58,7 +58,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          dockerfile: ./backend/novapay-api/Dockerfile.production
+          dockerfile: ./backend/Dockerfile.production
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -101,7 +101,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          dockerfile: ./frontend/novapay-web/Dockerfile.production
+          dockerfile: ./frontend/Dockerfile.production
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -121,7 +121,7 @@ jobs:
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
-          scan-ref: 'backend/novapay-api'
+          scan-ref: 'backend'
           format: 'sarif'
           output: 'trivy-backend.sarif'
 
@@ -129,7 +129,7 @@ jobs:
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
-          scan-ref: 'frontend/novapay-web'
+          scan-ref: 'frontend'
           format: 'sarif'
           output: 'trivy-frontend.sarif'
 

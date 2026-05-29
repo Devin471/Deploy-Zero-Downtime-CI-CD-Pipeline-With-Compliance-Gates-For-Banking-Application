@@ -3,9 +3,9 @@ FROM eclipse-temurin:21-jdk-jammy
 WORKDIR /app
 
 # Copy Maven wrapper and pom.xml
-COPY backend/novapay-api/mvnw ./
-COPY backend/novapay-api/.mvn ./.mvn
-COPY backend/novapay-api/pom.xml ./
+COPY backend/mvnw ./
+COPY backend/.mvn ./.mvn
+COPY backend/pom.xml ./
 
 # Build stage
 RUN chmod +x ./mvnw && \

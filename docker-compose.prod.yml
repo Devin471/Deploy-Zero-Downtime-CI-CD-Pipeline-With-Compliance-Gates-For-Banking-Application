@@ -30,10 +30,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    restart_policy:
-      condition: on-failure
-      max_attempts: 5
-      delay: 5s
+    restart: on-failure
     deploy:
       resources:
         limits:
@@ -50,7 +47,7 @@ services:
   novapay-api:
     build:
       context: .
-      dockerfile: backend/novapay-api/Dockerfile.production
+      dockerfile: backend/Dockerfile.production
       cache_from:
         - novapay-api:latest
     image: novapay-api:latest
@@ -81,10 +78,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-    restart_policy:
-      condition: on-failure
-      max_attempts: 5
-      delay: 5s
+    restart: on-failure
     deploy:
       resources:
         limits:
@@ -102,7 +96,7 @@ services:
   novapay-frontend:
     build:
       context: .
-      dockerfile: frontend/novapay-web/Dockerfile.production
+      dockerfile: frontend/Dockerfile.production
       cache_from:
         - novapay-frontend:latest
     image: novapay-frontend:latest
@@ -122,10 +116,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
-    restart_policy:
-      condition: on-failure
-      max_attempts: 5
-      delay: 5s
+    restart: on-failure
     deploy:
       resources:
         limits:
