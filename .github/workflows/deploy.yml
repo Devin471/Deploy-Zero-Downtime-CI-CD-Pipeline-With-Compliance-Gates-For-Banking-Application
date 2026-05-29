@@ -1,19 +1,5 @@
 name: Deploy NovaPay to Kubernetes
 
-# ============================================================================
-# GitHub Actions CI/CD Pipeline for NovaPay Digital Bank
-# ============================================================================
-# Triggers on:
-# - Push to main branch
-# - Manual trigger (workflow_dispatch)
-#
-# Steps:
-# 1. Build Docker images
-# 2. Push to AWS ECR
-# 3. Deploy to Kubernetes
-# 4. Verify deployment
-# ============================================================================
-
 on:
   push:
     branches:
@@ -43,127 +29,86 @@ env:
   KUBE_NAMESPACE: novapay
 
 jobs:
-  # ========================================================================
-  # Build Backend Docker Image
-  # ========================================================================
   build-backend:
     name: Build Backend Docker Image
     runs-on: ubuntu-latest
     outputs:
-      image-tag: ${{ steps.image.outputs.tag }}
+      image: ${{ steps.image.outputs.backend-image }}
     
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
-
-    - name: Generate image tag
-      id: image
-      run: |
-        TAG="$(git rev-parse --short HEAD)-$(date +%s)"
-        echo "tag=$TAG" >> $GITHUB_OUTPUT
-        echo "Backend image tag: $TAG"
 
     - name: Configure AWS Credentials
       uses: aws-actions/configure-aws-credentials@v4
       with:
         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-region: ap-southeast-1
+        aws-region: ${{ env.AWS_REGION }}
 
     - name: Login to Amazon ECR
-      id: login-ecr
       uses: aws-actions/amazon-ecr-login@v2
 
-    - name: Build Backend Docker image
-      uses: docker/build-push-action@v5
-      with:
-        context: .
-        file: ./backend/Dockerfile.production
-        push: true
-        tags: |
-          ${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPO }}:latest
-          ${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPO }}:${{ steps.image.outputs.tag }}
-          ${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPO }}:${{ github.sha }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
-        build-args: |
-          BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
-          VCS_REF=${{ github.sha }}
-          VERSION=${{ steps.image.outputs.tag }}
-
-    - name: Backend image built successfully
+    - name: Build and push backend image
+      id: image
       run: |
-        echo "✅ Backend image pushed to ECR"
-        echo "Repository: ${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPO }}"
-        echo "Tag: ${{ steps.image.outputs.tag }}"
+        BACKEND_IMAGE="${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPO }}:${{ github.sha }}"
+        echo "backend-image=${BACKEND_IMAGE}" >> $GITHUB_OUTPUT
+        
+        docker buildx build \
+          --push \
+          --tag ${BACKEND_IMAGE} \
+          --tag ${{ env.ECR_REGISTRY }}/${{ env.ECR_BACKEND_REPO }}:latest \
+          --cache-from=type=gha \
+          --cache-to=type=gha,mode=max \
+          -f ./backend/Dockerfile.production \
+          .
+        
+        echo "Backend image: ${BACKEND_IMAGE}"
 
-  # ========================================================================
-  # Build Frontend Docker Image
-  # ========================================================================
   build-frontend:
     name: Build Frontend Docker Image
     runs-on: ubuntu-latest
     outputs:
-      image-tag: ${{ steps.image.outputs.tag }}
+      image: ${{ steps.image.outputs.frontend-image }}
     
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
-
-    - name: Generate image tag
-      id: image
-      run: |
-        TAG="$(git rev-parse --short HEAD)-$(date +%s)"
-        echo "tag=$TAG" >> $GITHUB_OUTPUT
-        echo "Frontend image tag: $TAG"
 
     - name: Configure AWS Credentials
       uses: aws-actions/configure-aws-credentials@v4
       with:
         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-region: ap-southeast-1
+        aws-region: ${{ env.AWS_REGION }}
 
     - name: Login to Amazon ECR
-      id: login-ecr
       uses: aws-actions/amazon-ecr-login@v2
 
-    - name: Build Frontend Docker image
-      uses: docker/build-push-action@v5
-      with:
-        context: .
-        file: ./frontend/Dockerfile.production
-        push: true
-        tags: |
-          ${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPO }}:latest
-          ${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPO }}:${{ steps.image.outputs.tag }}
-          ${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPO }}:${{ github.sha }}
-        cache-from: type=gha
-        cache-to: type=gha,mode=max
-        build-args: |
-          BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
-          VCS_REF=${{ github.sha }}
-          VERSION=${{ steps.image.outputs.tag }}
-
-    - name: Frontend image built successfully
+    - name: Build and push frontend image
+      id: image
       run: |
-        echo "✅ Frontend image pushed to ECR"
-        echo "Repository: ${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPO }}"
-        echo "Tag: ${{ steps.image.outputs.tag }}"
+        FRONTEND_IMAGE="${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPO }}:${{ github.sha }}"
+        echo "frontend-image=${FRONTEND_IMAGE}" >> $GITHUB_OUTPUT
+        
+        docker buildx build \
+          --push \
+          --tag ${FRONTEND_IMAGE} \
+          --tag ${{ env.ECR_REGISTRY }}/${{ env.ECR_FRONTEND_REPO }}:latest \
+          --cache-from=type=gha \
+          --cache-to=type=gha,mode=max \
+          -f ./frontend/Dockerfile.production \
+          .
+        
+        echo "Frontend image: ${FRONTEND_IMAGE}"
 
-  # ========================================================================
-  # Deploy to Kubernetes
-  # ========================================================================
   deploy-kubernetes:
     name: Deploy to Kubernetes
     needs: [build-backend, build-frontend]
@@ -180,7 +125,7 @@ jobs:
       with:
         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-region: ap-southeast-1
+        aws-region: ${{ env.AWS_REGION }}
 
     - name: Install kubectl
       uses: azure/setup-kubectl@v3
@@ -192,159 +137,107 @@ jobs:
         mkdir -p $HOME/.kube
         echo "${{ secrets.KUBE_CONFIG_DATA }}" | base64 --decode > $HOME/.kube/config
         chmod 600 $HOME/.kube/config
-        kubectl config view --minify
 
     - name: Verify cluster connectivity
-      continue-on-error: true
       run: |
-        echo "🔗 Testing Kubernetes cluster connectivity..."
-        if kubectl cluster-info; then
-          echo "✅ Cluster connectivity verified"
-        else
-          echo ""
-          echo "❌ CONNECTIVITY ERROR: Cannot reach Kubernetes API server"
-          echo ""
-          echo "⚠️  TROUBLESHOOTING STEPS:"
-          echo "1. Verify your kubeconfig uses a PUBLIC or ACCESSIBLE endpoint (not private IP)"
-          echo "   kubectl config view --minify | grep server"
-          echo ""
-          echo "2. If using private IP, update to use:"
-          echo "   - AWS ELB/ALB endpoint"
-          echo "   - Public IP with security group rules"
-          echo "   - Or use self-hosted GitHub Actions runner inside VPC"
-          echo ""
-          echo "3. Update the kubeconfig and re-encode it:"
-          echo "   cat ~/.kube/config | base64 -w 0"
-          echo ""
-          echo "4. Add to GitHub Secrets:"
-          echo "   Go to Settings → Secrets → KUBE_CONFIG_DATA"
-          echo ""
-          exit 1
-        fi
+        kubectl cluster-info
+        kubectl get nodes
 
     - name: Create namespace
       continue-on-error: true
       run: |
-        echo "📦 Creating novapay namespace..."
-        if kubectl create namespace ${{ env.KUBE_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -; then
-          echo "✅ Namespace created/verified"
-        else
-          echo "⚠️  Could not create namespace - cluster unreachable"
-          echo ""
-          echo "SOLUTION: Fix kubeconfig endpoint:"
-          echo "1. Update kubeconfig to use PUBLIC endpoint (not 172.31.47.137)"
-          echo "2. Encode: cat ~/.kube/config | base64 -w 0"
-          echo "3. Update GitHub Secret: KUBE_CONFIG_DATA"
-          echo ""
-          exit 1
-        fi
+        kubectl create namespace ${{ env.KUBE_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
 
     - name: Apply Kubernetes manifests
       run: |
-        echo "🚀 Applying Kubernetes manifests..."
-        
-        # Apply in order to avoid dependency issues
         kubectl apply -f k8s/namespace.yaml
         kubectl apply -f k8s/secrets.yaml
         kubectl apply -f k8s/postgres.yaml
-        
-        # Apply backend, frontend and ingress in parallel (2 second wait for postgres init)
-        sleep 2
-        kubectl apply -f k8s/backend.yaml &
-        kubectl apply -f k8s/frontend.yaml &
-        wait
+        sleep 3
+        kubectl apply -f k8s/backend.yaml
+        kubectl apply -f k8s/frontend.yaml
         kubectl apply -f k8s/ingress.yaml
-        
-        echo "✅ All manifests applied successfully"
 
-    - name: Wait for deployments
+    - name: Wait for postgres
       run: |
-        echo "⏳ Waiting for deployments to be ready..."
-        # Wait for both in parallel
-        kubectl rollout status deployment/backend -n ${{ env.KUBE_NAMESPACE }} --timeout=3m &
-        kubectl rollout status deployment/frontend -n ${{ env.KUBE_NAMESPACE }} --timeout=3m &
-        wait
-        echo "✅ Deployments are ready"
+        echo "Waiting for PostgreSQL to be ready..."
+        kubectl wait --for=condition=ready pod -l app=postgres -n ${{ env.KUBE_NAMESPACE }} --timeout=300s || true
+        sleep 5
+
+    - name: Update backend deployment image
+      run: |
+        BACKEND_IMAGE="${{ needs.build-backend.outputs.image }}"
+        echo "Updating backend deployment to image: ${BACKEND_IMAGE}"
+        kubectl set image deployment/backend backend=${BACKEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }} --record
+        kubectl patch deployment backend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"backend-api","imagePullPolicy":"Always"}]}}}}'
+
+    - name: Update frontend deployment image
+      run: |
+        FRONTEND_IMAGE="${{ needs.build-frontend.outputs.image }}"
+        echo "Updating frontend deployment to image: ${FRONTEND_IMAGE}"
+        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }} --record
+        kubectl patch deployment frontend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","imagePullPolicy":"Always"}]}}}}'
+
+    - name: Wait for backend rollout
+      run: |
+        echo "Waiting for backend deployment rollout..."
+        kubectl rollout status deployment/backend -n ${{ env.KUBE_NAMESPACE }} --timeout=5m
+
+    - name: Wait for frontend rollout
+      run: |
+        echo "Waiting for frontend deployment rollout..."
+        kubectl rollout status deployment/frontend -n ${{ env.KUBE_NAMESPACE }} --timeout=5m
+
+    - name: Verify deployments
+      run: |
+        echo "Backend deployment:"
+        kubectl get deployment backend -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.spec.template.spec.containers[0].image}'
+        echo ""
+        echo "Frontend deployment:"
+        kubectl get deployment frontend -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.spec.template.spec.containers[0].image}'
+        echo ""
 
     - name: Verify pods
       run: |
-        echo "🔍 Verifying pods..."
         kubectl get pods -n ${{ env.KUBE_NAMESPACE }} -o wide
         echo ""
-        echo "🔍 Pod Status Summary:"
-        kubectl get pods -n ${{ env.KUBE_NAMESPACE }} --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\n"}{end}'
+        kubectl get pods -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.phase}{"\t"}{.spec.containers[0].image}{"\n"}{end}'
 
-    - name: Verify services
+    - name: Check pod status
       run: |
-        echo "🔍 Verifying services..."
+        BACKEND_READY=$(kubectl get deployment backend -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.status.readyReplicas}')
+        FRONTEND_READY=$(kubectl get deployment frontend -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.status.readyReplicas}')
+        echo "Backend ready replicas: ${BACKEND_READY}"
+        echo "Frontend ready replicas: ${FRONTEND_READY}"
+        
+        if [ -z "${BACKEND_READY}" ] || [ "${BACKEND_READY}" -eq 0 ]; then
+          echo "Backend not ready, checking logs..."
+          kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api --tail=50 || true
+        fi
+        
+        if [ -z "${FRONTEND_READY}" ] || [ "${FRONTEND_READY}" -eq 0 ]; then
+          echo "Frontend not ready, checking logs..."
+          kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-web --tail=50 || true
+        fi
+
+    - name: Get services
+      run: |
         kubectl get svc -n ${{ env.KUBE_NAMESPACE }} -o wide
 
-    - name: Verify ingress
+    - name: Get ingress
       run: |
-        echo "🔍 Verifying ingress..."
-        kubectl get ingress -n ${{ env.KUBE_NAMESPACE }} -o wide || echo "⚠️  Ingress not yet available"
+        kubectl get ingress -n ${{ env.KUBE_NAMESPACE }} -o wide || echo "Ingress not available"
 
-    - name: Check pod logs
-      if: always()
-      run: |
-        echo "📋 Backend pod logs (last 50 lines):"
-        kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api -c backend-api --tail=50 || echo "No logs available"
-        echo ""
-        echo "📋 Frontend pod logs (last 50 lines):"
-        kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-web -c frontend --tail=50 || echo "No logs available"
-
-    - name: Skip redundant rollout (manifests already applied)
-      run: |
-        echo "✅ Deployments updated via manifest application (rollout restart skipped)"
-
-    - name: Quick health verification
-      run: |
-        echo "✅ Pod health checks enabled via liveness/readiness probes in manifests"
-        echo "   Detailed health monitoring via kubectl get pods -o wide"
-
-    - name: Display ingress URL
-      run: |
-        echo "🌐 NovaPay Platform Access:"
-        echo ""
-        echo "NGINX Ingress External IP:"
-        kubectl get ingress -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}' || echo "Waiting for LoadBalancer IP..."
-        echo ""
-        echo "To get the external IP, run:"
-        echo "kubectl get ingress -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}'"
-
-    - name: Deployment summary
-      run: |
-        echo "================================"
-        echo "✅ DEPLOYMENT COMPLETED"
-        echo "================================"
-        echo ""
-        echo "Namespace: ${{ env.KUBE_NAMESPACE }}"
-        echo "Region: ${{ env.AWS_REGION }}"
-        echo "Backend Tag: ${{ needs.build-backend.outputs.image-tag }}"
-        echo "Frontend Tag: ${{ needs.build-frontend.outputs.image-tag }}"
-        echo ""
-        echo "To verify deployment:"
-        echo "kubectl get all -n ${{ env.KUBE_NAMESPACE }}"
-        echo ""
-        echo "To view logs:"
-        echo "kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api"
-        echo "kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-web"
-
-  # ========================================================================
-  # Notification
-  # ========================================================================
-  notify:
-    name: Send Notification
-    needs: [build-backend, build-frontend, deploy-kubernetes]
-    runs-on: ubuntu-latest
-    if: always()
-    
-    steps:
     - name: Deployment status
       run: |
-        if [ "${{ needs.deploy-kubernetes.result }}" == "success" ]; then
-          echo "✅ NovaPay Kubernetes deployment completed successfully!"
-        else
-          echo "❌ NovaPay Kubernetes deployment failed!"
-          exit 1
-        fi
+        echo "Deployment Summary:"
+        echo "===================="
+        echo "Namespace: ${{ env.KUBE_NAMESPACE }}"
+        echo "Backend image: ${{ needs.build-backend.outputs.image }}"
+        echo "Frontend image: ${{ needs.build-frontend.outputs.image }}"
+        echo ""
+        echo "Pods:"
+        kubectl get pods -n ${{ env.KUBE_NAMESPACE }} --no-headers
+        echo ""
+        echo "Status:"
+        kubectl get deployment -n ${{ env.KUBE_NAMESPACE }} -o wide
