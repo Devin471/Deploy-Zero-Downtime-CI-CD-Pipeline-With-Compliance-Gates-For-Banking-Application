@@ -163,7 +163,7 @@ spec:
             path: /api/health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 60
+          initialDelaySeconds: 40
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 3
@@ -174,7 +174,7 @@ spec:
             path: /api/health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 30
+          initialDelaySeconds: 20
           periodSeconds: 5
           timeoutSeconds: 3
           failureThreshold: 2

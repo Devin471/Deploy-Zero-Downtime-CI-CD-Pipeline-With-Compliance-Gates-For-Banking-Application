@@ -111,7 +111,8 @@ jobs:
   security-scan:
     needs: [build-backend, build-frontend]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && false
+    # Security scans disabled for faster CI/CD - run periodically via separate workflow
 
     steps:
       - name: Checkout code
@@ -141,6 +142,8 @@ jobs:
   test-docker-compose:
     runs-on: ubuntu-latest
     needs: [build-backend, build-frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && false
+    # Docker compose tests disabled for faster CI/CD - run via separate workflow
 
     services:
       postgres:

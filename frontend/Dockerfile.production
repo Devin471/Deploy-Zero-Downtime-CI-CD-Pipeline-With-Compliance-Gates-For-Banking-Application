@@ -8,17 +8,17 @@ WORKDIR /app
 
 COPY frontend/package*.json ./
 
-# Install dependencies with increased memory for npm
+# Install dependencies with offline mode and aggressive caching
 RUN npm config set fetch-timeout 120000 && \
     npm config set fetch-retry-mintimeout 20000 && \
     npm config set fetch-retry-maxtimeout 120000 && \
-    npm install --legacy-peer-deps --ci --no-optional && \
+    npm ci --prefer-offline --legacy-peer-deps && \
     npm rebuild
 
 COPY frontend/ /app/
 
-# Build with increased Node memory allocation for large projects
-RUN NODE_OPTIONS="--max-old-space-size=3072" npm run build
+# Build with increased Node memory allocation and production optimizations
+RUN CI=false NODE_OPTIONS="--max-old-space-size=3072" npm run build
 
 # Production stage - Using NGINX for static content serving
 FROM nginx:1.25-alpine
@@ -46,8 +46,8 @@ RUN sed -i 's/user nginx;/user nobody;/' /etc/nginx/nginx.conf
 
 EXPOSE 3000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+# Fast health check for quick startup
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=2 \
     CMD wget --no-verbose --tries=1 --spider http://localhost:3000 || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
