@@ -1,0 +1,20 @@
+---
+# ============================================================================
+# NovaPay Digital Bank - Kubernetes Namespace
+# ============================================================================
+# This manifest creates the isolated namespace for all NovaPay services
+# Namespace: novapay
+# Region: ap-southeast-1 (Singapore)
+# ============================================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: novapay
+  labels:
+    app: novapay-digital-bank
+    environment: production
+    region: ap-southeast-1
+  annotations:
+    description: "Namespace for NovaPay Digital Bank - Enterprise Banking Platform"
+    created-by: "GitHub Actions CI/CD Pipeline"
