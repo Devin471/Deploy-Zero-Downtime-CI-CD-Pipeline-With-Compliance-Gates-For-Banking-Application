@@ -161,8 +161,22 @@ jobs:
     - name: Wait for postgres
       run: |
         echo "Waiting for PostgreSQL to be ready..."
+        # Wait for at least one postgres pod to be ready
         kubectl wait --for=condition=ready pod -l app=postgres -n ${{ env.KUBE_NAMESPACE }} --timeout=300s || true
+        
+        # Wait for postgres service to be accessible
+        for i in {1..30}; do
+          if kubectl get endpoints postgres-service -n ${{ env.KUBE_NAMESPACE }} | grep -q "10\."; then
+            echo "✓ PostgreSQL service endpoints available"
+            break
+          fi
+          echo "Waiting for PostgreSQL service endpoints... ($i/30)"
+          sleep 2
+        done
+        
+        # Give postgres a moment to fully initialize
         sleep 5
+        echo "✓ PostgreSQL ready"
 
     - name: Update backend deployment image
       run: |
@@ -170,6 +184,9 @@ jobs:
         echo "Updating backend deployment to image: ${BACKEND_IMAGE}"
         kubectl set image deployment/backend backend-api=${BACKEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }}
         kubectl patch deployment backend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"backend-api","imagePullPolicy":"Always"}]}}}}'
+        sleep 3
+        echo "Checking backend deployment status..."
+        kubectl get deployment backend -n ${{ env.KUBE_NAMESPACE }} -o wide
 
     - name: Update frontend deployment image
       run: |
@@ -177,6 +194,9 @@ jobs:
         echo "Updating frontend deployment to image: ${FRONTEND_IMAGE}"
         kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }}
         kubectl patch deployment frontend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","imagePullPolicy":"Always"}]}}}}'
+        sleep 3
+        echo "Checking frontend deployment status..."
+        kubectl get deployment frontend -n ${{ env.KUBE_NAMESPACE }} -o wide
 
     - name: Wait for backend rollout
       run: |

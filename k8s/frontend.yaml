@@ -210,16 +210,16 @@ spec:
             cpu: "500m"
             memory: "512Mi"
         
-        # Liveness probe - restart if unhealthy
-        livenessProbe:
+        # Startup probe - allows time for NGINX to start
+        startupProbe:
           httpGet:
             path: /health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 15
-          periodSeconds: 10
-          timeoutSeconds: 5
-          failureThreshold: 3
+          initialDelaySeconds: 5
+          periodSeconds: 3
+          timeoutSeconds: 2
+          failureThreshold: 10
         
         # Readiness probe - remove from load balancer if not ready
         readinessProbe:
@@ -227,10 +227,21 @@ spec:
             path: /health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 5
-          periodSeconds: 5
+          initialDelaySeconds: 15
+          periodSeconds: 10
           timeoutSeconds: 3
-          failureThreshold: 2
+          failureThreshold: 3
+        
+        # Liveness probe - restart if unhealthy
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
         
         # Security context
         securityContext:

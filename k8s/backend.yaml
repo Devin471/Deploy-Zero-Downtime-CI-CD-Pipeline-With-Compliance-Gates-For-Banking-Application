@@ -157,16 +157,16 @@ spec:
             cpu: "1000m"
             memory: "1Gi"
         
-        # Liveness probe - restart if unhealthy
-        livenessProbe:
+        # Startup probe - allows time for app to start
+        startupProbe:
           httpGet:
             path: /api/health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 40
-          periodSeconds: 10
-          timeoutSeconds: 5
-          failureThreshold: 3
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 30
         
         # Readiness probe - remove from load balancer if not ready
         readinessProbe:
@@ -174,10 +174,21 @@ spec:
             path: /api/health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 20
-          periodSeconds: 5
-          timeoutSeconds: 3
-          failureThreshold: 2
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        # Liveness probe - restart if unhealthy
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 90
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
         
         # Security context
         securityContext:
