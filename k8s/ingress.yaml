@@ -18,21 +18,8 @@ metadata:
     component: ingress
   annotations:
     # NGINX Ingress Controller Annotations
-    kubernetes.io/ingress.class: "nginx"
+    spec.ingressClassName: "nginx"
     nginx.ingress.kubernetes.io/rewrite-target: /
-    
-    # SSL/TLS Configuration
-    cert-manager.io/cluster-issuer: "letsencrypt-prod"
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    
-    # Security Headers
-    nginx.ingress.kubernetes.io/configuration-snippet: |
-      more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains";
-      more_set_headers "X-Content-Type-Options: nosniff";
-      more_set_headers "X-Frame-Options: DENY";
-      more_set_headers "X-XSS-Protection: 1; mode=block";
-      more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
-      more_set_headers "Permissions-Policy: geolocation=(), microphone=(), camera=()";
     
     # Rate limiting
     nginx.ingress.kubernetes.io/limit-rps: "100"
@@ -58,12 +45,7 @@ metadata:
     description: "NGINX Ingress for NovaPay Digital Bank - Routes external traffic to frontend and backend services"
 
 spec:
-  # TLS Configuration (requires cert-manager)
-  tls:
-  - hosts:
-    - novapay.example.com
-    - api.novapay.example.com
-    secretName: novapay-tls-cert
+  ingressClassName: nginx
   
   # Ingress Rules
   rules:
@@ -114,53 +96,6 @@ spec:
 
 ---
 # ============================================================================
-# Certificate Issuer for Let's Encrypt (Optional but Recommended)
-# ============================================================================
-# Requires cert-manager to be installed:
-# helm repo add jetstack https://charts.jetstack.io
-# helm install cert-manager jetstack/cert-manager --namespace cert-manager --create-namespace
-# ============================================================================
-
-apiVersion: cert-manager.io/v1
-kind: ClusterIssuer
-metadata:
-  name: letsencrypt-prod
-  labels:
-    app: cert-manager
-spec:
-  acme:
-    # Let's Encrypt production server
-    server: https://acme-v02.api.letsencrypt.org/directory
-    email: admin@novapay.example.com
-    privateKeySecretRef:
-      name: letsencrypt-prod-key
-    solvers:
-    # HTTP01 challenge solver
-    - http01:
-        ingress:
-          class: nginx
-
----
-apiVersion: cert-manager.io/v1
-kind: ClusterIssuer
-metadata:
-  name: letsencrypt-staging
-  labels:
-    app: cert-manager
-spec:
-  acme:
-    # Let's Encrypt staging server (for testing)
-    server: https://acme-staging-v02.api.letsencrypt.org/directory
-    email: admin@novapay.example.com
-    privateKeySecretRef:
-      name: letsencrypt-staging-key
-    solvers:
-    - http01:
-        ingress:
-          class: nginx
-
----
-# ============================================================================
 # Network Policy for Zero Trust Security
 # ============================================================================
 # Restricts traffic between pods
@@ -179,7 +114,7 @@ spec:
   - Ingress
   - Egress
   ingress:
-  # Allow ingress from NGINX Ingress Controller
+  # Allow ingress from NGINX Ingress Controller on ports 80 and 8080
   - from:
     - namespaceSelector:
         matchLabels:
@@ -189,15 +124,6 @@ spec:
       port: 80
     - protocol: TCP
       port: 8080
-  
-  # Allow DNS
-  - to:
-    - namespaceSelector:
-        matchLabels:
-          name: kube-system
-    ports:
-    - protocol: UDP
-      port: 53
   
   # Allow traffic between pods in novapay namespace
   - from:
@@ -211,7 +137,7 @@ spec:
       port: 80
 
   egress:
-  # Allow DNS
+  # Allow DNS to kube-system
   - to:
     - namespaceSelector:
         matchLabels:
@@ -220,7 +146,7 @@ spec:
     - protocol: UDP
       port: 53
   
-  # Allow outbound HTTP/HTTPS
+  # Allow outbound HTTP/HTTPS to external services
   - to:
     - namespaceSelector: {}
     ports:
