@@ -1,48 +1,18 @@
-# Production-Ready Backend Dockerfile
-# NovaPay API - Multi-stage build with security hardening
+# Stage 1: Build
+FROM maven:3.9-eclipse-temurin-17 AS build
 
-FROM eclipse-temurin:21-jdk-jammy AS builder
+WORKDIR /app
+COPY . .
+
+RUN mvn clean package -DskipTests
+
+# Stage 2: Run
+FROM eclipse-temurin:17-jdk
 
 WORKDIR /app
 
-# Copy Maven wrapper and pom.xml
-COPY mvnw ./
-COPY .mvn ./.mvn
-COPY pom.xml ./
-
-# Download dependencies (cached)
-RUN chmod +x ./mvnw
-RUN --mount=type=cache,target=/root/.m2 \
-    ./mvnw -q -DskipTests dependency:go-offline
-
-# Copy application source
-COPY src ./src
-
-# Build stage
-RUN --mount=type=cache,target=/root/.m2 \
-    ./mvnw clean package -DskipTests -q
-
-# Runtime stage - Security hardened
-FROM eclipse-temurin:21-jre-jammy
-
-WORKDIR /app
-
-# Add metadata labels
-LABEL maintainer="NovaPay Team"
-LABEL version="1.0.0"
-LABEL description="NovaPay Digital Bank API - Production Ready"
-
-# Create non-root user
-RUN useradd -m -u 1000 -s /sbin/nologin appuser && \
-    chown -R appuser:appuser /app
-
-# Copy the JAR from build stage
-COPY --from=builder /app/target/*.jar app.jar
-RUN chown appuser:appuser app.jar
-
-# Switch to non-root user
-USER appuser
+COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java","-jar","app.jar"]
