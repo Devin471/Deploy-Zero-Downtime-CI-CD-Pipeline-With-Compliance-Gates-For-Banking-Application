@@ -148,12 +148,19 @@ jobs:
       run: |
         kubectl create namespace ${{ env.KUBE_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
 
+    - name: Apply Kubernetes manifests
+      run: |
+        kubectl apply -f k8s/namespace.yaml
+        kubectl apply -f k8s/secrets.yaml
+        kubectl apply -f k8s/postgres.yaml
+
     - name: Create ECR credentials secret
       run: |
         # Get ECR login token
         ECR_PASSWORD=$(aws ecr get-login-password --region ${{ env.AWS_REGION }})
-        
-        # Create or update docker registry secret for ECR
+
+        # Create/update imagePullSecret for ECR.
+        # IMPORTANT: Must be created AFTER k8s/secrets.yaml, otherwise it may get overwritten.
         kubectl create secret docker-registry docker-registry-credentials \
           --docker-server=${{ env.ECR_REGISTRY }} \
           --docker-username=AWS \
@@ -161,15 +168,12 @@ jobs:
           --docker-email=none@example.com \
           -n ${{ env.KUBE_NAMESPACE }} \
           --dry-run=client -o yaml | kubectl apply -f -
-        
+
         echo "ECR credentials secret created/updated"
 
-    - name: Apply Kubernetes manifests
+    - name: Apply application manifests
       run: |
-        kubectl apply -f k8s/namespace.yaml
-        kubectl apply -f k8s/secrets.yaml
-        kubectl apply -f k8s/postgres.yaml
-        sleep 3
+        sleep 2
         kubectl apply -f k8s/backend.yaml
         kubectl apply -f k8s/frontend.yaml
         kubectl apply -f k8s/ingress.yaml
@@ -189,10 +193,11 @@ jobs:
         # Wait for at least one postgres pod to be ready
         kubectl wait --for=condition=ready pod -l app=postgres -n ${{ env.KUBE_NAMESPACE }} --timeout=300s || true
         
-        # Wait for postgres service to be accessible
+        # Wait for postgres service endpoints (works for any pod CIDR)
         for i in {1..30}; do
-          if kubectl get endpoints postgres-service -n ${{ env.KUBE_NAMESPACE }} | grep -q "10\."; then
-            echo "✓ PostgreSQL service endpoints available"
+          ENDPOINTS=$(kubectl get endpoints postgres-service -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null || true)
+          if [ -n "${ENDPOINTS}" ]; then
+            echo "✓ PostgreSQL service endpoints available: ${ENDPOINTS}"
             break
           fi
           echo "Waiting for PostgreSQL service endpoints... ($i/30)"
