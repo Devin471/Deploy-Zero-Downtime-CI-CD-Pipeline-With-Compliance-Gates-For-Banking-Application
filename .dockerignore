@@ -1,0 +1,32 @@
+# Keep Docker build context small (both backend/frontend builds use repo root as context)
+
+# VCS / CI
+.git
+.github
+
+# Dependencies / build outputs
+**/node_modules
+**/target
+**/build
+**/dist
+
+# Local caches
+**/.m2
+**/.gradle
+
+# Tooling / editor
+.vscode
+.idea
+*.iml
+
+# Logs
+**/*.log
+
+# Docs and deployment assets (not needed inside images)
+docs
+k8s
+ci-cd
+database
+
+# Markdown (not needed for image builds)
+*.md
