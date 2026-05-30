@@ -227,16 +227,6 @@ jobs:
         echo "Checking backend deployment status..."
         kubectl get deployment backend -n ${{ env.KUBE_NAMESPACE }} -o wide
 
-    - name: Update frontend deployment image
-      run: |
-        FRONTEND_IMAGE="${{ needs.build-frontend.outputs.image }}"
-        echo "Updating frontend deployment to image: ${FRONTEND_IMAGE}"
-        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }}
-        kubectl patch deployment frontend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","imagePullPolicy":"Always"}]}}}}'
-        sleep 3
-        echo "Checking frontend deployment status..."
-        kubectl get deployment frontend -n ${{ env.KUBE_NAMESPACE }} -o wide
-
     - name: Wait for backend rollout
       run: |
         echo "Waiting for backend deployment rollout..."
@@ -251,8 +241,24 @@ jobs:
           echo ""
           echo "Pod logs:"
           kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api --tail=50 || true
+
+          echo ""
+          echo "Rolling back backend deployment to last known good revision..."
+          kubectl rollout undo deployment/backend -n ${{ env.KUBE_NAMESPACE }} || true
+          kubectl rollout status deployment/backend -n ${{ env.KUBE_NAMESPACE }} --timeout=5m || true
+          kubectl get deployment backend -n ${{ env.KUBE_NAMESPACE }} -o wide || true
           exit 1
         fi
+
+    - name: Update frontend deployment image
+      run: |
+        FRONTEND_IMAGE="${{ needs.build-frontend.outputs.image }}"
+        echo "Updating frontend deployment to image: ${FRONTEND_IMAGE}"
+        kubectl set image deployment/frontend frontend=${FRONTEND_IMAGE} -n ${{ env.KUBE_NAMESPACE }}
+        kubectl patch deployment frontend -n ${{ env.KUBE_NAMESPACE }} -p '{"spec":{"template":{"spec":{"containers":[{"name":"frontend","imagePullPolicy":"Always"}]}}}}'
+        sleep 3
+        echo "Checking frontend deployment status..."
+        kubectl get deployment frontend -n ${{ env.KUBE_NAMESPACE }} -o wide
 
     - name: Wait for frontend rollout
       run: |
