@@ -6,6 +6,7 @@ import com.novapay.dto.CreateAccountDto;
 import com.novapay.dto.DepositDto;
 import com.novapay.dto.WithdrawalDto;
 import com.novapay.service.AccountService;
+import com.novapay.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,7 +25,7 @@ import java.util.List;
  * Account Controller - Handles account operations
  */
 @RestController
-@RequestMapping("/api/v1/accounts")
+@RequestMapping("/v1/accounts")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Accounts", description = "Bank Account Management APIs")
@@ -33,6 +34,7 @@ import java.util.List;
 public class AccountController {
 
     private final AccountService accountService;
+    private final UserService userService;
 
     /**
      * Create a new account
@@ -205,8 +207,12 @@ public class AccountController {
      * In production, this would extract the user ID from the JWT token
      */
     private Long extractUserIdFromAuth(Authentication authentication) {
-        // This is a simplified version. In production, you would decode the JWT token
-        // to extract the actual user ID
-        return 1L;
+        // Get email from authentication object (JWT token subject is email)
+        String email = authentication.getName();
+        
+        // Look up user by email to get the actual user ID
+        com.novapay.entity.User user = userService.getUserEntityByEmail(email);
+        
+        return user.getId();
     }
 }

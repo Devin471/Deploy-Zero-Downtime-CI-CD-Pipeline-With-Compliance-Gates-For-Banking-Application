@@ -105,7 +105,12 @@ public class JwtTokenProvider {
             .parseSignedClaims(token)
             .getPayload();
 
-        return (Set<String>) claims.get("roles", Set.class);
+        // Handle both List and Set types - JJWT returns ArrayList for collections
+        Object rolesObj = claims.get("roles");
+        if (rolesObj instanceof java.util.List) {
+            return new java.util.HashSet<>((java.util.List<String>) rolesObj);
+        }
+        return (Set<String>) rolesObj;
     }
 
     /**

@@ -6,6 +6,7 @@ import com.novapay.dto.DepositDto;
 import com.novapay.dto.WithdrawalDto;
 import com.novapay.dto.ApiResponseDto;
 import com.novapay.service.TransactionService;
+import com.novapay.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,7 +26,7 @@ import org.springframework.web.bind.annotation.*;
  * Transaction Controller - Handles transaction operations
  */
 @RestController
-@RequestMapping("/api/v1/transactions")
+@RequestMapping("/v1/transactions")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Transactions", description = "Transaction Management APIs")
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.*;
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final UserService userService;
 
     /**
      * Transfer money between accounts
@@ -153,7 +155,12 @@ public class TransactionController {
      * Extract user ID from authentication token
      */
     private Long extractUserIdFromAuth(Authentication authentication) {
-        // In production, extract from JWT token
-        return 1L;
+        // Get email from authentication object (JWT token subject is email)
+        String email = authentication.getName();
+        
+        // Look up user by email to get the actual user ID
+        com.novapay.entity.User user = userService.getUserEntityByEmail(email);
+        
+        return user.getId();
     }
 }

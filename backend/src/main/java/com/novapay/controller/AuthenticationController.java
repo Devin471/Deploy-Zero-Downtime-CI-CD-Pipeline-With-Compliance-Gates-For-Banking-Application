@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
  * Authentication Controller - Handles user authentication and registration
  */
 @RestController
-@RequestMapping("/api/v1/auth")
+@RequestMapping("/v1/auth")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Authentication", description = "Authentication and User Registration APIs")
@@ -88,5 +88,17 @@ public class AuthenticationController {
         );
 
         return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    /**
+     * TEMPORARY DEBUG ENDPOINT - Generate password hash (remove after debugging)
+     */
+    @GetMapping("/debug/hash/{password}")
+    @Operation(summary = "DEBUG: Generate password hash", description = "Temporary endpoint to generate BCrypt password hash")
+    public ResponseEntity<String> generateHash(@PathVariable String password) {
+        org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder encoder = 
+            new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
+        String hash = encoder.encode(password);
+        return ResponseEntity.ok("Password: " + password + "\nHash: " + hash);
     }
 }

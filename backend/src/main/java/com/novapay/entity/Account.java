@@ -69,10 +69,6 @@ public class Account {
     @Column(name = "last_transaction_date")
     private LocalDateTime lastTransactionDate;
 
-    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
-    @ToString.Exclude
-    private Set<Transaction> transactions = new HashSet<>();
-
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

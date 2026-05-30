@@ -3,7 +3,7 @@
 
 -- Create users table
 CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     email VARCHAR(255) NOT NULL UNIQUE,
@@ -26,20 +26,20 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Create user_roles table
 CREATE TABLE IF NOT EXISTS user_roles (
-    user_id SERIAL REFERENCES users(id) ON DELETE CASCADE,
+    user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
     role VARCHAR(50) NOT NULL,
     PRIMARY KEY (user_id, role)
 );
 
 -- Create accounts table
 CREATE TABLE IF NOT EXISTS accounts (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     account_number VARCHAR(50) NOT NULL UNIQUE,
     account_type VARCHAR(50) NOT NULL, -- SAVINGS, CHECKING, BUSINESS
     balance NUMERIC(15, 2) NOT NULL DEFAULT 0,
     available_balance NUMERIC(15, 2),
     currency VARCHAR(10) NOT NULL DEFAULT 'USD',
-    user_id SERIAL NOT NULL,
+    user_id BIGINT NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT true,
     is_primary BOOLEAN NOT NULL DEFAULT false,
     account_status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE', -- ACTIVE, FROZEN, CLOSED
@@ -52,10 +52,10 @@ CREATE TABLE IF NOT EXISTS accounts (
 
 -- Create transactions table
 CREATE TABLE IF NOT EXISTS transactions (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     transaction_id VARCHAR(50) NOT NULL UNIQUE,
-    from_account_id SERIAL NOT NULL,
-    to_account_id SERIAL,
+    from_account_id BIGINT NOT NULL,
+    to_account_id BIGINT,
     amount NUMERIC(15, 2) NOT NULL,
     description TEXT,
     transaction_type VARCHAR(50) NOT NULL, -- DEPOSIT, WITHDRAWAL, TRANSFER, PAYMENT
@@ -72,9 +72,9 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 -- Create payments table
 CREATE TABLE IF NOT EXISTS payments (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     payment_id VARCHAR(50) NOT NULL UNIQUE,
-    account_id SERIAL NOT NULL,
+    account_id BIGINT NOT NULL,
     amount NUMERIC(15, 2) NOT NULL,
     payee_name VARCHAR(255),
     payee_account VARCHAR(255),

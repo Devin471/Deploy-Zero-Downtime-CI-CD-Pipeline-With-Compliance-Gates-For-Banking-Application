@@ -3,6 +3,7 @@ package com.novapay.controller;
 import com.novapay.dto.PaymentDto;
 import com.novapay.dto.ApiResponseDto;
 import com.novapay.service.PaymentService;
+import com.novapay.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
  * Payment Controller - Handles payment operations
  */
 @RestController
-@RequestMapping("/api/v1/payments")
+@RequestMapping("/v1/payments")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Payments", description = "Payment Management APIs")
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final UserService userService;
 
     /**
      * Create a payment
@@ -125,7 +127,12 @@ public class PaymentController {
      * Extract user ID from authentication token
      */
     private Long extractUserIdFromAuth(Authentication authentication) {
-        // In production, extract from JWT token
-        return 1L;
+        // Get email from authentication object (JWT token subject is email)
+        String email = authentication.getName();
+        
+        // Look up user by email to get the actual user ID
+        com.novapay.entity.User user = userService.getUserEntityByEmail(email);
+        
+        return user.getId();
     }
 }
