@@ -151,6 +151,15 @@ jobs:
     - name: Apply Kubernetes manifests
       run: |
         kubectl apply -f k8s/namespace.yaml
+
+        # Self-heal: if an older imagePullSecret exists with the wrong immutable type,
+        # delete it so the desired dockerconfigjson secret can be applied/updated.
+        EXISTING_TYPE=$(kubectl get secret docker-registry-credentials -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.type}' 2>/dev/null || true)
+        if [ -n "${EXISTING_TYPE}" ] && [ "${EXISTING_TYPE}" != "kubernetes.io/dockerconfigjson" ]; then
+          echo "Deleting docker-registry-credentials (type=${EXISTING_TYPE}) to recreate as dockerconfigjson"
+          kubectl delete secret docker-registry-credentials -n ${{ env.KUBE_NAMESPACE }}
+        fi
+
         kubectl apply -f k8s/secrets.yaml
         kubectl apply -f k8s/postgres.yaml
 
