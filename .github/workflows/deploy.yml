@@ -65,7 +65,7 @@ jobs:
           --cache-from=type=gha \
           --cache-to=type=gha,mode=max \
           -f ./backend/Dockerfile.production \
-          .
+          ./backend
         
         echo "Backend image: ${BACKEND_IMAGE}"
 
@@ -105,7 +105,7 @@ jobs:
           --cache-from=type=gha \
           --cache-to=type=gha,mode=max \
           -f ./frontend/Dockerfile.production \
-          .
+          ./frontend
         
         echo "Frontend image: ${FRONTEND_IMAGE}"
 
