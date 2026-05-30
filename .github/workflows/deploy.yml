@@ -148,6 +148,22 @@ jobs:
       run: |
         kubectl create namespace ${{ env.KUBE_NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
 
+    - name: Create ECR credentials secret
+      run: |
+        # Get ECR login token
+        ECR_PASSWORD=$(aws ecr get-login-password --region ${{ env.AWS_REGION }})
+        
+        # Create or update docker registry secret for ECR
+        kubectl create secret docker-registry docker-registry-credentials \
+          --docker-server=${{ env.ECR_REGISTRY }} \
+          --docker-username=AWS \
+          --docker-password=${ECR_PASSWORD} \
+          --docker-email=none@example.com \
+          -n ${{ env.KUBE_NAMESPACE }} \
+          --dry-run=client -o yaml | kubectl apply -f -
+        
+        echo "ECR credentials secret created/updated"
+
     - name: Apply Kubernetes manifests
       run: |
         kubectl apply -f k8s/namespace.yaml
@@ -157,6 +173,15 @@ jobs:
         kubectl apply -f k8s/backend.yaml
         kubectl apply -f k8s/frontend.yaml
         kubectl apply -f k8s/ingress.yaml
+
+    - name: Verify ECR credentials secret
+      run: |
+        echo "Checking docker-registry-credentials secret..."
+        kubectl get secret docker-registry-credentials -n ${{ env.KUBE_NAMESPACE }} -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d | python3 -m json.tool || echo "Secret verification skipped"
+        
+        echo ""
+        echo "Checking secrets in namespace:"
+        kubectl get secrets -n ${{ env.KUBE_NAMESPACE }}
 
     - name: Wait for postgres
       run: |
