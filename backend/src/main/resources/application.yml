@@ -49,6 +49,22 @@ springdoc:
     operations-sorter: method
     tags-sorter: alpha
 
+# Spring Boot Actuator Configuration for Health Checks (Kubernetes probes)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    export:
+      simple:
+        enabled: true
+
 logging:
   level:
     root: INFO

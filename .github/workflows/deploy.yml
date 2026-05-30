@@ -235,23 +235,42 @@ jobs:
     - name: Wait for backend rollout
       run: |
         echo "Waiting for backend deployment rollout..."
-        if kubectl rollout status deployment/backend -n ${{ env.KUBE_NAMESPACE }} --timeout=180s; then
-          echo "Backend rollout successful"
+        echo "Note: Spring Boot may require 2-3 minutes for full initialization"
+        
+        # Extended timeout to allow Spring Boot to fully initialize
+        if kubectl rollout status deployment/backend -n ${{ env.KUBE_NAMESPACE }} --timeout=600s; then
+          echo "✓ Backend rollout successful"
+          
+          # Verify pods are running and ready
+          echo "Verifying pod health..."
+          kubectl get pods -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api -o wide
+          
+          # Check pod readiness
+          if kubectl wait --for=condition=ready pod -l app=novapay-api -n ${{ env.KUBE_NAMESPACE }} --timeout=60s; then
+            echo "✓ All backend pods are ready"
+          else
+            echo "⚠ Warning: Some pods may not be fully ready yet"
+            kubectl describe pods -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api
+          fi
         else
-          echo "Backend rollout timeout - checking pod status..."
+          echo "❌ Backend rollout timeout - checking pod status..."
           kubectl get pods -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api -o wide
           echo ""
           echo "Pod events:"
-          kubectl describe pods -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api
+          kubectl describe pods -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api | head -100
           echo ""
-          echo "Pod logs:"
-          kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api --tail=50 || true
+          echo "Recent pod logs:"
+          kubectl logs -n ${{ env.KUBE_NAMESPACE }} -l app=novapay-api --tail=100 --all-containers=true || true
 
           echo ""
-          echo "Rolling back backend deployment to last known good revision..."
+          echo "❌ Rolling back backend deployment to last known good revision..."
           kubectl rollout undo deployment/backend -n ${{ env.KUBE_NAMESPACE }} || true
+          
+          # Wait for rollback to complete
           kubectl rollout status deployment/backend -n ${{ env.KUBE_NAMESPACE }} --timeout=5m || true
           kubectl get deployment backend -n ${{ env.KUBE_NAMESPACE }} -o wide || true
+          
+          echo "Rollback completed. Exiting with error."
           exit 1
         fi
 

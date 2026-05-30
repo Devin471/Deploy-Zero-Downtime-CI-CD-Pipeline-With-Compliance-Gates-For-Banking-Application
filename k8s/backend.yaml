@@ -158,35 +158,38 @@ spec:
             memory: "1Gi"
         
         # Startup probe - allows time for app to start
+        # Spring Boot may need 120+ seconds to initialize DB connections and Hibernate
         startupProbe:
           httpGet:
-            path: /api/health
+            path: /api/actuator/health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 10
-          periodSeconds: 5
-          timeoutSeconds: 3
-          failureThreshold: 30
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 20  # 15 + (10*20) = 215 seconds total
         
         # Readiness probe - remove from load balancer if not ready
+        # Wait for startup probe to pass before checking readiness
         readinessProbe:
           httpGet:
-            path: /api/health
+            path: /api/actuator/health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 60
+          initialDelaySeconds: 120
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 3
         
         # Liveness probe - restart if unhealthy
+        # Allow significant time for the application to be stable after startup
         livenessProbe:
           httpGet:
-            path: /api/health
+            path: /api/actuator/health
             port: http
             scheme: HTTP
-          initialDelaySeconds: 90
-          periodSeconds: 15
+          initialDelaySeconds: 180
+          periodSeconds: 20
           timeoutSeconds: 5
           failureThreshold: 3
         
