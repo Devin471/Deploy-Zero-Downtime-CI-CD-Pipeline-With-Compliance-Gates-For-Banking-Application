@@ -3,6 +3,7 @@ package com.novapay.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -27,10 +28,12 @@ public class Transaction {
     @NotNull(message = "Source account is required")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "from_account_id", nullable = false)
+    @JsonBackReference("account-fromTransactions")
     private Account fromAccount;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "to_account_id")
+    @JsonBackReference("account-toTransactions")
     private Account toAccount;
 
     @NotNull(message = "Amount is required")

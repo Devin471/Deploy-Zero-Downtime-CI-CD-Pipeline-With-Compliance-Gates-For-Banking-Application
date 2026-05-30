@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -46,6 +48,7 @@ public class Account {
     @NotNull(message = "User is required")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonBackReference("user-accounts")
     private User user;
 
     @Column(name = "is_active", nullable = false)
@@ -68,6 +71,35 @@ public class Account {
 
     @Column(name = "last_transaction_date")
     private LocalDateTime lastTransactionDate;
+
+    /**
+     * Bi-directional relationship: One Account can have many Transactions
+     * as the source (sender) account
+     */
+    @OneToMany(mappedBy = "fromAccount", cascade = CascadeType.ALL, orphanRemoval = false, fetch = FetchType.LAZY)
+    @ToString.Exclude
+    @JsonManagedReference("account-fromTransactions")
+    @Builder.Default
+    private Set<Transaction> fromTransactions = new HashSet<>();
+
+    /**
+     * Bi-directional relationship: One Account can have many Transactions
+     * as the destination (receiver) account
+     */
+    @OneToMany(mappedBy = "toAccount", cascade = CascadeType.ALL, orphanRemoval = false, fetch = FetchType.LAZY)
+    @ToString.Exclude
+    @JsonManagedReference("account-toTransactions")
+    @Builder.Default
+    private Set<Transaction> toTransactions = new HashSet<>();
+
+    /**
+     * Bi-directional relationship: One Account can have many Payments
+     */
+    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @ToString.Exclude
+    @JsonManagedReference("account-payments")
+    @Builder.Default
+    private Set<Payment> payments = new HashSet<>();
 
     @PrePersist
     protected void onCreate() {
