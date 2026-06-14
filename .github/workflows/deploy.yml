@@ -166,6 +166,16 @@ jobs:
         fi
 
         kubectl apply -f k8s/secrets.yaml
+
+        # PVC: create only if it does not already exist (spec is immutable after creation)
+        if ! kubectl get pvc postgres-pvc -n ${{ env.KUBE_NAMESPACE }} 2>/dev/null; then
+          echo "PVC postgres-pvc not found — creating..."
+          kubectl apply -f k8s/postgres-pvc.yaml
+        else
+          echo "PVC postgres-pvc already exists — skipping (immutable)"
+        fi
+
+        # Safe to re-apply: ConfigMap, StatefulSet, Service (PVC removed from this file)
         kubectl apply -f k8s/postgres.yaml
 
     - name: Create ECR credentials secret

@@ -1,0 +1,24 @@
+---
+# ============================================================================
+# NovaPay Digital Bank - PostgreSQL PersistentVolumeClaim
+# ============================================================================
+# IMPORTANT: PVC spec is IMMUTABLE after creation in Kubernetes.
+# The CI/CD pipeline must NOT re-apply this file if the PVC already exists.
+# See .github/workflows/deploy.yml for the conditional creation logic.
+# ============================================================================
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: novapay
+  labels:
+    app: novapay-database
+    component: postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 50Gi

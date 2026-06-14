@@ -55,23 +55,6 @@ data:
     CREATE INDEX IF NOT EXISTS idx_transactions_to_account ON transactions(to_account_id);
 
 ---
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: postgres-pvc
-  namespace: novapay
-  labels:
-    app: novapay-database
-    component: postgres
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: standard
-  resources:
-    requests:
-      storage: 50Gi
-
----
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
